@@ -153,7 +153,7 @@ class IntegridadTest {
 
         Pasaje otro = pasaje(viajes.searchById(viaje.getIdviaje()), pasajero(2, 25), titular, operador);
         assertFalse(pasajes.insert(otro));
-        assertTrue(pasajes.insert(pasaje(viaje, otro.getPasajero(), otro.getPasajero(), operador)));
+        assertTrue(pasajes.insert(pasaje(otro.getViaje(), otro.getPasajero(), otro.getPasajero(), operador)));
         var vehiculo = vehiculos.searchById(viaje.getVehiculo().getIdvehiculo());
         vehiculo.setCapacidad(1);
         assertFalse(vehiculos.update(vehiculo));
@@ -208,6 +208,23 @@ class IntegridadTest {
         }
         assertEquals(1, pasajes.listAll().size());
         assertEquals(0, pasajes.availableSeats(viaje.getIdviaje()));
+        assertTrue(pasajes.delete(pasajes.listAll().getFirst()));
+        assertEquals(1, pasajes.availableSeats(viaje.getIdviaje()));
+    }
+
+    @Test
+    void rechazaCompraDeUnaProgramacionQueYaCambio() throws Exception {
+        Usuario operador = configurar();
+        Viaje seleccionado = programar(tarifa(), 0, 0);
+        Viaje reprogramado = viajes.searchById(seleccionado.getIdviaje());
+        reprogramado.setFechaSalida(reprogramado.getFechaSalida().plusDays(1));
+        assertTrue(viajes.update(reprogramado));
+
+        Pasajero titular = pasajero(1, 25);
+        assertFalse(pasajes.insert(pasaje(seleccionado, titular, titular, operador)));
+        assertTrue(pasajes.listAll().isEmpty());
+        Viaje vigente = viajes.searchById(seleccionado.getIdviaje());
+        assertTrue(pasajes.insert(pasaje(vigente, titular, titular, operador)));
     }
 
     @Test

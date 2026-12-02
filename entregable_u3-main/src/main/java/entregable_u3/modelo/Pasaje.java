@@ -5,6 +5,7 @@ import javafx.beans.property.*;
 import java.time.LocalDateTime;
 
 public class Pasaje {
+    public static final int MAXIMO_POR_COMPRA = 10;
     private final IntegerProperty idpasaje = new SimpleIntegerProperty();
     //codigo que se genera automaticamente al registrar el pasaje, ejm: PAS-2026-00001
     private final StringProperty codigo = new SimpleStringProperty();

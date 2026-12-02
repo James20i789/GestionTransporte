@@ -222,7 +222,7 @@ public class PasajeDaoImpl implements IPasajeDao {
 
     @Override
     public boolean insertAll(List<Pasaje> lista) {
-        if (lista.isEmpty()) {
+        if (lista.isEmpty() || lista.size() > Pasaje.MAXIMO_POR_COMPRA) {
             return false;
         }
         Pasaje primero = lista.getFirst();
@@ -250,7 +250,7 @@ public class PasajeDaoImpl implements IPasajeDao {
                 if (!esCompradorAdulto(cn, comprador)) {
                     throw new SQLException("El comprador debe estar registrado y tener al menos 18 años");
                 }
-                precio = precioDelViaje(cn, viaje);
+                precio = precioDelViaje(cn, primero.getViaje());
                 inicio = siguienteId(cn);
                 int id = inicio;
                 for (Pasaje p : lista) {
@@ -312,17 +312,33 @@ public class PasajeDaoImpl implements IPasajeDao {
         }
     }
 
-    private double precioDelViaje(Connection cn, int viaje) throws SQLException {
-        try (var st = cn.prepareStatement("SELECT precio_programado FROM viaje WHERE idviaje = ?")) {
-            st.setInt(1, viaje);
+    private double precioDelViaje(Connection cn, Viaje seleccionado) throws SQLException {
+        String sql = """
+                SELECT origen_programado, destino_programado, fecha_salida, fecha_llegada, precio_programado
+                FROM viaje WHERE idviaje = ?
+                """;
+        try (var st = cn.prepareStatement(sql)) {
+            st.setInt(1, seleccionado.getIdviaje());
             try (var rs = st.executeQuery()) {
-                if (rs.next()) {
-                    double precio = rs.getDouble(1);
-                    if (Double.isFinite(precio) && precio > 0) {
-                        return precio;
-                    }
+                if (!rs.next()) {
+                    throw new SQLException("El viaje ya no está disponible");
                 }
-                throw new SQLException("El viaje no tiene un precio válido");
+                double precio = rs.getDouble("precio_programado");
+                if (!Double.isFinite(precio) || precio <= 0) {
+                    throw new SQLException("El viaje no tiene un precio válido");
+                }
+                Tarifa tarifa = seleccionado.getTarifa();
+                // Una referencia por ID sigue siendo válida. La interfaz envía el itinerario que vio el operador.
+                if (tarifa != null && tarifa.getOrigen() != null && tarifa.getDestino() != null
+                        && seleccionado.getFechaSalida() != null && seleccionado.getFechaLlegada() != null
+                        && (!tarifa.getOrigen().equals(rs.getString("origen_programado"))
+                            || !tarifa.getDestino().equals(rs.getString("destino_programado"))
+                            || !seleccionado.getFechaSalida().format(FMT).equals(rs.getString("fecha_salida"))
+                            || !seleccionado.getFechaLlegada().format(FMT).equals(rs.getString("fecha_llegada"))
+                            || Double.compare(tarifa.getPrecio(), precio) != 0)) {
+                    throw new SQLException("El itinerario o el precio cambió desde que se seleccionó el viaje");
+                }
+                return precio;
             }
         }
     }

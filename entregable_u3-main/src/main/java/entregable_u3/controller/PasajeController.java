@@ -177,7 +177,7 @@ public class PasajeController {
                                     + "\nTotal pagado: S/ " + String.format("%.2f", total), "CONFIRMATION");
                     alert.show();
                 } else {
-                    Alert alert = utilAlert.mostrarAlerts("Error", "No se registró la compra. Revise la disponibilidad, los horarios y los datos de los pasajeros.", "ERROR");
+                    Alert alert = utilAlert.mostrarAlerts("Error", "No se registró la compra. Vuelva a seleccionar el viaje y revise la disponibilidad y los datos de los pasajeros.", "ERROR");
                     alert.show();
                 }
                 txtBuscarDni.clear();

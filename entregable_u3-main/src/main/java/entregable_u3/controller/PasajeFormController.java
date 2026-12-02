@@ -57,7 +57,7 @@ public class PasajeFormController {
             }
         }
         txtDniComprador.textProperty().addListener((ov, anterior, actual) -> buscarComprador());
-        spCantidad.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 10, 1));
+        spCantidad.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, Pasaje.MAXIMO_POR_COMPRA, 1));
         // al elegir el viaje se muestra su horario, su precio y los asientos libres
         cbViaje.valueProperty().addListener((ov,oldValue,newValue)->{
             if (newValue != null){
