@@ -72,13 +72,13 @@ En Windows, usa `mvnw.cmd` en CMD o `.\mvnw.cmd` en PowerShell. Para ejecutar la
 
 ## Empaquetado y publicación
 
-Desde `entregable_u3-main`, ejecuta `./mvnw clean verify` y luego crea la imagen para el sistema operativo en que compilas. Reemplaza `1.1.0` por la versión de `pom.xml` al preparar una nueva entrega.
+Desde `entregable_u3-main`, ejecuta `./mvnw clean verify` y luego crea la imagen para el sistema operativo en que compilas. Reemplaza `1.1.1` por la versión de `pom.xml` al preparar una nueva entrega.
 
 ```bash
-jpackage --type app-image --name GestionTransporte --app-version 1.1.0 --module-path target/aplicacion --module entregable_u3/entregable_u3.MainLauncher --dest target/distribucion
+jpackage --type app-image --name GestionTransporte --app-version 1.1.1 --module-path target/aplicacion --module entregable_u3/entregable_u3.MainLauncher --dest target/distribucion
 ```
 
-La carpeta `target/distribucion/GestionTransporte` contiene el producto final. El flujo [Pruebas y distribución](.github/workflows/distribucion.yml) construye y comprueba los ejecutables en Windows y Linux. Para publicar una nueva versión, se crea sobre `main` una etiqueta `v` seguida de la versión de `pom.xml`. Tras completar las dos compilaciones, GitHub Actions publica los ZIP y sus sumas SHA-256 en Releases.
+La carpeta `target/distribucion/GestionTransporte` contiene el producto final. El flujo [Pruebas y distribución](.github/workflows/distribucion.yml) construye los ZIP y comprueba los ejecutables después de extraerlos en Windows y Linux. Para publicar una nueva versión, se crea sobre `main` una etiqueta `v` seguida de la versión de `pom.xml`. Tras completar las dos compilaciones, GitHub Actions publica los ZIP y sus sumas SHA-256 en Releases.
 
 ## Autor
 

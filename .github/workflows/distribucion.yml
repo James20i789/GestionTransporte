@@ -52,34 +52,37 @@ jobs:
           jpackage --type app-image --name GestionTransporte --app-version "$version" \
             --module-path target/aplicacion --module entregable_u3/entregable_u3.MainLauncher \
             --dest target/distribucion
-      - name: Verificar ejecutable Linux
+      - name: Comprimir y verificar ZIP de Linux
         if: runner.os == 'Linux'
         run: |
+          mkdir -p target/entrega
+          (cd target/distribucion && zip -q -r ../entrega/GestionTransporte-linux-x64.zip GestionTransporte)
+          unzip -q target/entrega/GestionTransporte-linux-x64.zip -d "$RUNNER_TEMP/gestion-transporte"
           export TRANSPORTE_DB="$RUNNER_TEMP/transporte-smoke.db"
-          target/distribucion/GestionTransporte/bin/GestionTransporte --verificar-instalacion
+          "$RUNNER_TEMP/gestion-transporte/GestionTransporte/bin/GestionTransporte" --verificar-instalacion
           test -s "$TRANSPORTE_DB"
-      - name: Verificar ejecutable Windows
+      - name: Comprimir y verificar ZIP de Windows
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Path 'target/entrega' -Force | Out-Null
+          $imagen = (Resolve-Path 'target/distribucion/GestionTransporte').Path
+          $archivo = Join-Path (Get-Location).Path 'target/entrega/GestionTransporte-windows-x64.zip'
+          [System.IO.Compression.ZipFile]::CreateFromDirectory($imagen, $archivo, 'Optimal', $true)
+          $extraido = Join-Path $env:RUNNER_TEMP 'gestion-transporte'
+          Expand-Archive -LiteralPath $archivo -DestinationPath $extraido
           $env:TRANSPORTE_DB = Join-Path $env:RUNNER_TEMP 'transporte-smoke.db'
-          $exe = 'target/distribucion/GestionTransporte/GestionTransporte.exe'
+          $exe = Join-Path $extraido 'GestionTransporte/GestionTransporte.exe'
           $app = Start-Process -FilePath $exe -ArgumentList '--verificar-instalacion' -Wait -PassThru
           if ($app.ExitCode -ne 0 -or !(Test-Path $env:TRANSPORTE_DB)) {
-            throw 'El ejecutable no pudo inicializar la base de datos'
+            throw 'El ejecutable extraído no pudo inicializar la base de datos'
           }
-      - name: Comprimir distribución y calcular SHA-256
+      - name: Calcular SHA-256
         env:
           PLATAFORMA: ${{ matrix.plataforma }}
         run: |
-          mkdir -p target/entrega
-          nombre="GestionTransporte-$PLATAFORMA.zip"
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            tar.exe -a -cf "target/entrega/$nombre" -C target/distribucion GestionTransporte
-          else
-            (cd target/distribucion && zip -q -r "../entrega/$nombre" GestionTransporte)
-          fi
           cd target/entrega
+          nombre="GestionTransporte-$PLATAFORMA.zip"
           sha256sum "$nombre" > "$nombre.sha256"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
