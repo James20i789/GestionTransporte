@@ -25,45 +25,56 @@ public class TarifaDaoImpl implements ITarifaDao {
         return t;
     }
 
+    private boolean valida(Tarifa tarifa) {
+        return tarifa.getOrigen() != null && !tarifa.getOrigen().isBlank()
+                && tarifa.getDestino() != null && !tarifa.getDestino().isBlank()
+                && !tarifa.getOrigen().strip().equalsIgnoreCase(tarifa.getDestino().strip())
+                && tarifa.getHoraSalida() != null && tarifa.getHoraSalida().getSecond() == 0
+                && tarifa.getHoraSalida().getNano() == 0 && tarifa.getDuracionMin() > 0
+                && Double.isFinite(tarifa.getPrecio()) && tarifa.getPrecio() > 0;
+    }
+
     @Override
     public boolean insert(Tarifa t) {
-        boolean flag = false;
+        if (!valida(t)) {
+            return false;
+        }
         String query = "INSERT INTO tarifa(origen,destino,hora_salida,duracion_min,precio)" +
                 "VALUES(?,?,?,?,?);";
         try (Connection cn = ConexionDB.getConnection();
              PreparedStatement st = cn.prepareStatement(query)) {
-            st.setString(1,t.getOrigen());
-            st.setString(2,t.getDestino());
+            st.setString(1,t.getOrigen().strip());
+            st.setString(2,t.getDestino().strip());
             st.setString(3,t.getHoraSalida().toString());
             st.setInt(4,t.getDuracionMin());
             st.setDouble(5,t.getPrecio());
-            st.executeUpdate();
-            flag=true;
+            return st.executeUpdate() == 1;
         } catch (SQLException e) {
             System.out.println("Error al insertar tarifa:" + e.getMessage());
         }
-        return flag;
+        return false;
     }
 
     @Override
     public boolean update(Tarifa t) {
-        boolean flag = false;
+        if (!valida(t)) {
+            return false;
+        }
         String query = " UPDATE tarifa SET origen=?, destino=?, hora_salida=?, duracion_min=?, precio=? " +
                 " WHERE idtarifa=? ";
         try (Connection cn = ConexionDB.getConnection();
              PreparedStatement st = cn.prepareStatement(query)) {
-            st.setString(1,t.getOrigen());
-            st.setString(2,t.getDestino());
+            st.setString(1,t.getOrigen().strip());
+            st.setString(2,t.getDestino().strip());
             st.setString(3,t.getHoraSalida().toString());
             st.setInt(4,t.getDuracionMin());
             st.setDouble(5,t.getPrecio());
             st.setInt(6,t.getIdtarifa());
-            st.executeUpdate();
-            flag=true;
+            return st.executeUpdate() == 1;
         } catch (SQLException e) {
             System.out.println("Error al actualizar tarifa:" + e.getMessage());
         }
-        return flag;
+        return false;
     }
 
     @Override
@@ -86,18 +97,16 @@ public class TarifaDaoImpl implements ITarifaDao {
 
     @Override
     public boolean delete(Tarifa t) {
-        boolean flag = false;
         String query = "DELETE FROM tarifa WHERE idtarifa=?";
         try (Connection cn = ConexionDB.getConnection();
              PreparedStatement st = cn.prepareStatement(query)) {
             st.setInt(1,t.getIdtarifa());
-            st.executeUpdate();
-            flag=true;
+            return st.executeUpdate() == 1;
         } catch (SQLException e) {
             // falla si la tarifa ya tiene viajes registrados
             System.out.println("Error al eliminar tarifa:" + e.getMessage());
         }
-        return flag;
+        return false;
     }
 
     @Override

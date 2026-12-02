@@ -15,7 +15,6 @@ public class PasajeroDaoImpl implements IPasajeroDao {
 
     @Override
     public boolean insert(Pasajero p) {
-        boolean flag = false;
         String query = "INSERT INTO pasajero(nombres,apellidos,dni,edad,telefono,direccion,fechaNacimiento) " +
                 "VALUES(?,?,?,?,?,?,?);";
         try (Connection cn = ConexionDB.getConnection();
@@ -28,17 +27,15 @@ public class PasajeroDaoImpl implements IPasajeroDao {
             st.setString(5, p.getTelefono());
             st.setString(6, p.getDireccion());
             st.setString(7, p.getFechaNacimiento() == null ? null : p.getFechaNacimiento().toString());
-            st.executeUpdate();
-            flag = true;
+            return st.executeUpdate() == 1;
         } catch (SQLException e) {
             System.out.println("Error al insertar pasajero" + e.getMessage());
         }
-        return flag;
+        return false;
     }
 
     @Override
     public boolean update(Pasajero p) {
-        boolean flag = false;
         String query = " UPDATE pasajero SET nombres=?,apellidos=?,dni=?,edad=?,telefono=?,direccion=?," +
                 " fechaNacimiento=? WHERE idpasajero=? ";
         try (Connection cn = ConexionDB.getConnection();
@@ -52,29 +49,26 @@ public class PasajeroDaoImpl implements IPasajeroDao {
             st.setString(6, p.getDireccion());
             st.setString(7, p.getFechaNacimiento() == null ? null : p.getFechaNacimiento().toString());
             st.setInt(8, p.getIdpasajero());
-            st.executeUpdate();
-            flag = true;
+            return st.executeUpdate() == 1;
         } catch (SQLException e) {
             System.out.println("Error al actualizar pasajero" + e.getMessage());
         }
-        return flag;
+        return false;
     }
 
     @Override
     public boolean delete(Pasajero p) {
-        boolean flag = false;
         String query = "DELETE FROM pasajero WHERE idpasajero=?;";
         try (Connection cn = ConexionDB.getConnection();
              PreparedStatement st = cn.prepareStatement(query);
         ) {
             st.setInt(1, p.getIdpasajero());
-            st.executeUpdate();
-            flag = true;
+            return st.executeUpdate() == 1;
         } catch (SQLException e) {
             // falla, por ejemplo, si el pasajero ya tiene pasajes registrados
             System.out.println("Error al eliminar pasajero" + e.getMessage());
         }
-        return flag;
+        return false;
     }
 
     @Override

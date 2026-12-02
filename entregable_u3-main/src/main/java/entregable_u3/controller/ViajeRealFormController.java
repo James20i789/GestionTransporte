@@ -14,12 +14,13 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 
 // Formulario para registrar la fecha y hora REAL de salida o de llegada de un viaje
 public class ViajeRealFormController {
     private static UtilAlerts utilAlerts = new UtilAlerts();
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-    private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("H:mm");
+    private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("H:mm").withResolverStyle(ResolverStyle.STRICT);
 
     @FXML
     private Label lblTitulo, lblViaje, lblProgramado, lblTextoFecha, lblTextoHora;

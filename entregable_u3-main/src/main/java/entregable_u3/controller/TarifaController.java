@@ -111,6 +111,11 @@ public class TarifaController {
         Tarifa selectTarifa = tableTarifa.getSelectionModel().getSelectedItem();
         if (selectTarifa !=null){
             Tarifa tarifaFull = tarifaDao.searchById(selectTarifa.getIdtarifa());
+            if (tarifaFull == null) {
+                cargarDatos();
+                new Alert(Alert.AlertType.WARNING, "El registro ya no está disponible.").showAndWait();
+                return;
+            }
             showForm(tarifaFull);
         }else{
             Alert alert = utilAlert.mostrarAlerts("Seleccion requerida",

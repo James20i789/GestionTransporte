@@ -22,7 +22,6 @@ INSERT INTO vehiculo VALUES(8,'bus','Mercedes-Benz',40);
 INSERT INTO vehiculo VALUES(9,'bus','Scania',46);
 INSERT INTO vehiculo VALUES(10,'bus','Volvo',40);
 CREATE TABLE usuario (idusuario INTEGER PRIMARY KEY AUTOINCREMENT, user TEXT UNIQUE, password TEXT, tipoUser TEXT, nombre TEXT, apellidos TEXT, dni TEXT);
-INSERT INTO usuario VALUES(1,'admin','admin123','ADMIN','Administrador',NULL,NULL);
 CREATE TABLE tarifa (idtarifa INTEGER PRIMARY KEY AUTOINCREMENT, origen TEXT NOT NULL, destino TEXT NOT NULL, hora_salida TEXT NOT NULL, duracion_min INTEGER NOT NULL, precio REAL NOT NULL, UNIQUE(origen, destino, hora_salida));
 INSERT INTO tarifa VALUES(1,'Tarapoto','Moyobamba','06:00',120,25.0);
 INSERT INTO tarifa VALUES(2,'Tarapoto','Moyobamba','10:00',120,25.0);

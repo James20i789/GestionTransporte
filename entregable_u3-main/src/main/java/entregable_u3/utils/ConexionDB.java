@@ -1,51 +1,105 @@
 package entregable_u3.utils;
 
-import java.io.File;
-import java.sql.*;
+import org.sqlite.SQLiteConfig;
 
-public class ConexionDB {
-    private static Connection connection;
-    private static boolean iniciada = false;
-    //carpeta donde se crea la base de datos
-    private static final String DB_FOLDER = "C:/DB";
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
-    //connection mode prod
-    public static Connection getConnection(){
-        try{
-            if (connection == null || connection.isClosed()){
-                //1. La carpeta de la BD es C:\DB
-                File directory = new File(DB_FOLDER);
-                //2. si la carpeta no existe, la creamos
-                if (!directory.exists() && !directory.mkdirs()){
-                    // si no se puede crear C:\DB (sin permisos) se usa la carpeta del usuario
-                    System.out.println("No se pudo crear " + DB_FOLDER + ", se usara la carpeta del usuario");
-                    directory = new File(System.getProperty("user.home") + "/SistemaTransporte");
-                    directory.mkdirs();
-                }
-                //la bd se guardara C:\DB\transporte.db
-                String dbPath =directory.getAbsolutePath()+"/transporte.db";
-                String url = "jdbc:sqlite:"+dbPath;
-                Class.forName("org.sqlite.JDBC");
-                connection = DriverManager.getConnection(url);
-                connection.setAutoCommit(true);
-                try(Statement stmt = connection.createStatement()){
-                    stmt.execute("PRAGMA foreign_keys = ON");
-                }
-                //crear las tablas en la bd
-                if (!iniciada){
-                    initDatabase();
-                    iniciada = true;
-                }
-                System.out.println("Conexion success");
-            }
-            return connection;
+public final class ConexionDB {
+    private static final int VERSION_ESQUEMA = 1;
+    private static Path inicializada;
 
-        } catch (Exception e) {
-            throw new RuntimeException("Error al conectar a la BD" +e.getMessage());
+    private ConexionDB() {}
+
+    public static Path rutaBaseDatos() {
+        String configurada = System.getProperty("transporte.db");
+        if (configurada == null || configurada.isBlank()) {
+            configurada = System.getenv("TRANSPORTE_DB");
         }
-
+        if (configurada != null && !configurada.isBlank()) {
+            return Path.of(configurada).toAbsolutePath().normalize();
+        }
+        Path personal = Path.of(System.getProperty("user.home"), "SistemaTransporte", "transporte.db");
+        Path anterior = Path.of("C:/DB/transporte.db").toAbsolutePath();
+        return Files.isRegularFile(anterior) ? anterior : personal;
     }
-    private static void initDatabase() {
+
+    public static Connection getConnection() throws SQLException {
+        Path ruta = rutaBaseDatos();
+        inicializar(ruta);
+        return abrir(ruta, SQLiteConfig.TransactionMode.DEFERRED);
+    }
+
+    public static Connection getWriteConnection() throws SQLException {
+        Path ruta = rutaBaseDatos();
+        inicializar(ruta);
+        return abrir(ruta, SQLiteConfig.TransactionMode.IMMEDIATE);
+    }
+
+    private static Connection abrir(Path ruta, SQLiteConfig.TransactionMode modo) throws SQLException {
+        SQLiteConfig configuracion = new SQLiteConfig();
+        configuracion.enforceForeignKeys(true);
+        configuracion.setBusyTimeout(5000);
+        configuracion.setTransactionMode(modo);
+        return DriverManager.getConnection("jdbc:sqlite:" + ruta, configuracion.toProperties());
+    }
+
+    private static synchronized void inicializar(Path ruta) throws SQLException {
+        if (ruta.equals(inicializada) && Files.isRegularFile(ruta)) {
+            return;
+        }
+        try {
+            Files.createDirectories(ruta.getParent());
+        } catch (IOException e) {
+            throw new SQLException("No se pudo crear el directorio de la base de datos", e);
+        }
+        try (Connection cn = abrir(ruta, SQLiteConfig.TransactionMode.IMMEDIATE)) {
+            cn.setAutoCommit(false);
+            try {
+                int version;
+                try (Statement st = cn.createStatement(); ResultSet rs = st.executeQuery("PRAGMA user_version")) {
+                    version = rs.getInt(1);
+                }
+                if (version > VERSION_ESQUEMA) {
+                    throw new SQLException("La base de datos requiere una versión más reciente de GestionTransporte");
+                }
+                if (version < VERSION_ESQUEMA) {
+                    initDatabase(cn);
+                    try (Statement st = cn.createStatement()) {
+                        st.execute("PRAGMA user_version = " + VERSION_ESQUEMA);
+                    }
+                }
+                cn.setAutoCommit(true);
+            } catch (SQLException | RuntimeException e) {
+                if (!cn.getAutoCommit()) {
+                    cn.rollback();
+                }
+                throw e;
+            }
+        }
+        inicializada = ruta;
+    }
+
+    private static void initDatabase(Connection cn) throws SQLException {
+        boolean instalarCatalogos;
+        try (Statement st = cn.createStatement(); ResultSet rs = st.executeQuery("""
+                SELECT NOT EXISTS (
+                    SELECT 1 FROM sqlite_schema WHERE type = 'table'
+                    AND name IN ('tarifa', 'vehiculo', 'conductor', 'viaje', 'pasaje', 'pasajero', 'usuario')
+                )
+                """)) {
+            instalarCatalogos = rs.getBoolean(1);
+        }
         // Usamos CREATE TABLE IF NOT EXISTS para que no de error si ya existen
         String sqlConductor = "CREATE TABLE IF NOT EXISTS conductor (" +
                 "idconductor INTEGER PRIMARY KEY AUTOINCREMENT, " +
@@ -97,61 +151,85 @@ public class ConexionDB {
                 "FOREIGN KEY(usuarioId) REFERENCES usuario(idusuario), " +
                 "FOREIGN KEY(compradorId) REFERENCES pasajero(idpasajero));";
 
-        try (Statement stmt = connection.createStatement()) {
-            stmt.execute(sqlConductor);
-            stmt.execute(sqlPasajero);
-            stmt.execute(sqlVehiculo);
-            stmt.execute(sqlUsuario);
-            stmt.execute(sqlTarifa);
-            stmt.execute(sqlViaje);
-            stmt.execute(sqlPasaje);
+        try (Statement st = cn.createStatement()) {
+            st.execute("PRAGMA secure_delete = ON");
+            st.execute(sqlConductor);
+            st.execute(sqlPasajero);
+            st.execute(sqlVehiculo);
+            st.execute(sqlUsuario);
+            st.execute(sqlTarifa);
+            st.execute(sqlViaje);
+            st.execute(sqlPasaje);
+        }
 
-            // si la BD ya existia (version anterior) se agregan las columnas nuevas
-            // pasaje: pasajeroId = quien viaja, compradorId = quien compro y pago (puede comprar para otros)
-            agregarColumna("pasaje", "compradorId", "INTEGER REFERENCES pasajero(idpasajero)");
-            agregarColumna("viaje", "estado", "TEXT NOT NULL DEFAULT 'E'");
-            agregarColumna("viaje", "fecha_salida_real", "DATETIME");
-            agregarColumna("viaje", "fecha_llegada_real", "DATETIME");
+        agregarColumna(cn, "pasaje", "compradorId", "INTEGER REFERENCES pasajero(idpasajero)");
+        agregarColumna(cn, "viaje", "estado", "TEXT NOT NULL DEFAULT 'E'");
+        agregarColumna(cn, "viaje", "fecha_salida_real", "DATETIME");
+        agregarColumna(cn, "viaje", "fecha_llegada_real", "DATETIME");
+        agregarColumna(cn, "viaje", "origen_programado", "TEXT");
+        agregarColumna(cn, "viaje", "destino_programado", "TEXT");
+        agregarColumna(cn, "viaje", "precio_programado", "REAL");
+        try (Statement st = cn.createStatement()) {
+            st.execute("""
+                    UPDATE viaje
+                    SET origen_programado = (SELECT origen FROM tarifa WHERE idtarifa = viaje.tarifaId),
+                        destino_programado = (SELECT destino FROM tarifa WHERE idtarifa = viaje.tarifaId),
+                        precio_programado = (SELECT precio FROM tarifa WHERE idtarifa = viaje.tarifaId)
+                    """);
+        }
 
-            // INSERTAR USUARIO ADMIN POR DEFECTO (Si la tabla esta vacia)
-            // Esto es vital para que el alumno pueda loguearse tras instalar
-            ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM usuario");
-            if (rs.next() && rs.getInt(1) == 0) {
-                stmt.execute("INSERT INTO usuario (user, password, tipoUser, nombre) " +
-                        "VALUES ('admin', 'admin123', 'ADMIN', 'Administrador');");
-                System.out.println("Usuario inicial 'admin' creado.");
+        migrarClaves(cn);
+        if (instalarCatalogos) {
+            insertTarifario(cn);
+            insertVehiculos(cn);
+            insertConductores(cn);
+        }
+        instalarReglas(cn);
+    }
+
+    private static void migrarClaves(Connection cn) throws SQLException {
+        Map<Integer, String> cambios = new LinkedHashMap<>();
+        try (Statement st = cn.createStatement();
+             ResultSet rs = st.executeQuery("SELECT idusuario, user, password FROM usuario WHERE password IS NOT NULL")) {
+            while (rs.next()) {
+                String clave = rs.getString("password");
+                if ("admin".equals(rs.getString("user")) && "admin123".equals(clave)) {
+                    cambios.put(rs.getInt("idusuario"), null);
+                } else if (!Claves.esHash(clave)) {
+                    cambios.put(rs.getInt("idusuario"), Claves.generarHash(clave));
+                }
             }
-
-            // INSERTAR EL TARIFARIO POR DEFECTO (Si la tabla esta vacia)
-            rs = stmt.executeQuery("SELECT COUNT(*) FROM tarifa");
-            if (rs.next() && rs.getInt(1) == 0) {
-                insertTarifario();
-                System.out.println("Tarifario inicial creado.");
+        }
+        try (PreparedStatement st = cn.prepareStatement("UPDATE usuario SET password = ? WHERE idusuario = ?")) {
+            for (var cambio : cambios.entrySet()) {
+                st.setString(1, cambio.getValue());
+                st.setInt(2, cambio.getKey());
+                st.executeUpdate();
             }
+        }
+    }
 
-            // INSERTAR VEHICULOS DE LA EMPRESA (Si la tabla esta vacia)
-            rs = stmt.executeQuery("SELECT COUNT(*) FROM vehiculo");
-            if (rs.next() && rs.getInt(1) == 0) {
-                insertVehiculos();
-                System.out.println("Vehiculos iniciales creados.");
+    private static void instalarReglas(Connection cn) throws SQLException {
+        try (var recurso = ConexionDB.class.getResourceAsStream("reglas.sql");
+             Statement st = cn.createStatement()) {
+            if (recurso == null) {
+                throw new SQLException("No se encontró el archivo de reglas de integridad");
             }
-
-            // INSERTAR CONDUCTORES DE LA EMPRESA (Si la tabla esta vacia)
-            rs = stmt.executeQuery("SELECT COUNT(*) FROM conductor");
-            if (rs.next() && rs.getInt(1) == 0) {
-                insertConductores();
-                System.out.println("Conductores iniciales creados.");
+            String sql = new String(recurso.readAllBytes(), StandardCharsets.UTF_8);
+            for (String sentencia : sql.split("(?m)^-- siguiente\\s*$")) {
+                if (!sentencia.isBlank()) {
+                    st.execute(sentencia.strip());
+                }
             }
-
-        } catch (SQLException e) {
-            System.out.println("Error al inicializar tablas: " + e.getMessage());
+        } catch (IOException e) {
+            throw new SQLException("No se pudieron cargar las reglas de integridad", e);
         }
     }
 
     // Agrega una columna a una tabla solo si todavia no existe
-    private static void agregarColumna(String tabla, String columna, String definicion) throws SQLException {
+    private static void agregarColumna(Connection cn, String tabla, String columna, String definicion) throws SQLException {
         boolean existe = false;
-        try (Statement st = connection.createStatement();
+        try (Statement st = cn.createStatement();
              ResultSet rs = st.executeQuery("PRAGMA table_info(" + tabla + ")")) {
             while (rs.next()) {
                 if (columna.equalsIgnoreCase(rs.getString("name"))) {
@@ -160,7 +238,7 @@ public class ConexionDB {
             }
         }
         if (!existe) {
-            try (Statement st = connection.createStatement()) {
+            try (Statement st = cn.createStatement()) {
                 st.execute("ALTER TABLE " + tabla + " ADD COLUMN " + columna + " " + definicion);
             }
         }
@@ -192,9 +270,9 @@ public class ConexionDB {
             {"Soritor",    "Moyobamba",        30,  4.0, "07:00,11:00,16:00"}
     };
 
-    private static void insertTarifario() throws SQLException {
+    private static void insertTarifario(Connection cn) throws SQLException {
         String sql = "INSERT INTO tarifa(origen,destino,hora_salida,duracion_min,precio) VALUES(?,?,?,?,?);";
-        try (PreparedStatement st = connection.prepareStatement(sql)) {
+        try (PreparedStatement st = cn.prepareStatement(sql)) {
             for (Object[] ruta : TARIFARIO) {
                 for (String hora : ((String) ruta[4]).split(",")) {
                     st.setString(1, (String) ruta[0]);
@@ -222,9 +300,9 @@ public class ConexionDB {
             {"bus",   "Volvo",        40}
     };
 
-    private static void insertVehiculos() throws SQLException {
+    private static void insertVehiculos(Connection cn) throws SQLException {
         String sql = "INSERT INTO vehiculo(descripcion,marca,capacidad) VALUES(?,?,?);";
-        try (PreparedStatement st = connection.prepareStatement(sql)) {
+        try (PreparedStatement st = cn.prepareStatement(sql)) {
             for (Object[] v : VEHICULOS) {
                 st.setString(1, (String) v[0]);
                 st.setString(2, (String) v[1]);
@@ -246,9 +324,9 @@ public class ConexionDB {
             {"Pedro Pablo",    "Salazar Medina",  "47892345", 48, "955896073", "A-IIIa"}
     };
 
-    private static void insertConductores() throws SQLException {
+    private static void insertConductores(Connection cn) throws SQLException {
         String sql = "INSERT INTO conductor(nombres,apellidos,dni,edad,telefono,categoriaLicencia) VALUES(?,?,?,?,?,?);";
-        try (PreparedStatement st = connection.prepareStatement(sql)) {
+        try (PreparedStatement st = cn.prepareStatement(sql)) {
             for (Object[] c : CONDUCTORES) {
                 st.setString(1, (String) c[0]);
                 st.setString(2, (String) c[1]);

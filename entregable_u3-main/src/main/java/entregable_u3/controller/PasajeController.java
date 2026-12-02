@@ -91,6 +91,7 @@ public class PasajeController {
                 cd -> new SimpleStringProperty(cd.getValue().getViaje().getFechaSalida().format(FMT)));
         ColCosto.setCellValueFactory(
                 cd -> cd.getValue().costoProperty().asObject());
+        txtBuscarDni.textProperty().addListener((obs, anterior, actual) -> buscarPorDni());
         cargarDatos();
     }
 
@@ -115,6 +116,10 @@ public class PasajeController {
     private void handleDelete() {
         Pasaje selectId = tablePasaje.getSelectionModel().getSelectedItem();
         if (selectId != null) {
+            if (!selectId.getViaje().admiteVenta()) {
+                new Alert(Alert.AlertType.WARNING, "Solo se pueden eliminar pasajes antes de la salida.").showAndWait();
+                return;
+            }
             Alert confirm = utilAlert.mostrarAlerts("Confirmar eliminacion",
                     "Estas seguro de eliminar el pasaje " + selectId.getCodigo() + "?",
                     "CONFIRMATION");
@@ -124,7 +129,7 @@ public class PasajeController {
                     listaPasaje.remove(selectId);
                 } else {
                     Alert error = utilAlert.mostrarAlerts("Error",
-                            "No se pudo eliminar el pasaje", "ERROR");
+                            "El pasaje ya no está disponible para eliminación.", "ERROR");
                     error.show();
                 }
             }
@@ -172,7 +177,7 @@ public class PasajeController {
                                     + "\nTotal pagado: S/ " + String.format("%.2f", total), "CONFIRMATION");
                     alert.show();
                 } else {
-                    Alert alert = utilAlert.mostrarAlerts("Error", "Error al insertar!!!", "ERROR");
+                    Alert alert = utilAlert.mostrarAlerts("Error", "No se registró la compra. Vuelva a seleccionar el viaje y revise la disponibilidad y los datos de los pasajeros.", "ERROR");
                     alert.show();
                 }
                 txtBuscarDni.clear();

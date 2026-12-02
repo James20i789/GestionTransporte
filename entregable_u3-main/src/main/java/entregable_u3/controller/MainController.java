@@ -1,8 +1,11 @@
 package entregable_u3.controller;
 
+import entregable_u3.HelloApplication;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
+import javafx.scene.control.Alert;
+import javafx.stage.Stage;
 import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
 import entregable_u3.modelo.UserSession;
@@ -55,8 +58,13 @@ public class MainController {
     }
     @FXML
     private void handleLogout(){
-        UserSession.getInstance().cleanSession();
-        System.exit(0);
+        try {
+            HelloApplication.mostrarLogin((Stage) contentArea.getScene().getWindow());
+            UserSession.getInstance().cleanSession();
+        } catch (IOException e) {
+            System.err.println(e.getMessage());
+            new Alert(Alert.AlertType.ERROR, "No se pudo abrir la pantalla de inicio de sesión.").showAndWait();
+        }
     }
     //metodo que llama y busca a las vistas
     private void loadView(String fxml){
@@ -66,7 +74,8 @@ public class MainController {
             Parent view = loader.load();
             contentArea.getChildren().setAll(view);
         } catch (IOException e) {
-            System.err.println("Error de carga de vista"+e.getMessage());
+            System.err.println("Error de carga de vista: " + e.getMessage());
+            new Alert(Alert.AlertType.ERROR, "No se pudo abrir esta sección.").showAndWait();
         }
     }
 

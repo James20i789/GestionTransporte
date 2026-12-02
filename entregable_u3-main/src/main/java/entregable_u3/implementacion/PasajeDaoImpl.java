@@ -12,12 +12,14 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class PasajeDaoImpl implements IPasajeDao {
@@ -25,20 +27,19 @@ public class PasajeDaoImpl implements IPasajeDao {
     // fecha y hora se guardan como texto: 2026-11-01 08:30
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
-    // El pasaje llama al pasajero y al viaje (el viaje trae su tarifa)
-    private static final String SELECT_BASE =
-            " SELECT p.*, pa.nombres AS pa_nombres, pa.apellidos AS pa_apellidos, pa.dni AS pa_dni, " +
-            // el comprador (null en los pasajes antiguos, en ese caso el comprador es el mismo pasajero)
-            " (SELECT co.nombres FROM pasajero co WHERE co.idpasajero = p.compradorId) AS co_nombres, " +
-            " (SELECT co.apellidos FROM pasajero co WHERE co.idpasajero = p.compradorId) AS co_apellidos, " +
-            " (SELECT co.dni FROM pasajero co WHERE co.idpasajero = p.compradorId) AS co_dni, " +
-            " vi.fecha_salida, vi.fecha_llegada, vi.tarifaId, " +
-            " t.origen, t.destino, t.hora_salida, t.duracion_min, t.precio, u.user " +
-            " FROM pasaje p, pasajero pa, viaje vi, tarifa t, usuario u " +
-            " WHERE p.pasajeroId = pa.idpasajero " +
-            " AND p.viajeId = vi.idviaje " +
-            " AND vi.tarifaId = t.idtarifa " +
-            " AND p.usuarioId = u.idusuario ";
+    private static final String SELECT_BASE = """
+            SELECT p.*, pa.nombres AS pa_nombres, pa.apellidos AS pa_apellidos, pa.dni AS pa_dni,
+                   co.nombres AS co_nombres, co.apellidos AS co_apellidos, co.dni AS co_dni,
+                   vi.fecha_salida, vi.fecha_llegada, vi.tarifaId, vi.estado,
+                   vi.origen_programado AS origen, vi.destino_programado AS destino,
+                   vi.precio_programado AS precio, u.user
+            FROM pasaje p
+            JOIN pasajero pa ON pa.idpasajero = p.pasajeroId
+            JOIN viaje vi ON vi.idviaje = p.viajeId
+            LEFT JOIN pasajero co ON co.idpasajero = p.compradorId
+            LEFT JOIN usuario u ON u.idusuario = p.usuarioId
+            WHERE 1 = 1
+            """;
 
     private Pasaje mapear(ResultSet rs) throws SQLException {
         Pasajero pa = new Pasajero();
@@ -50,7 +51,7 @@ public class PasajeDaoImpl implements IPasajeDao {
         // comprador: quien pago los pasajes
         Pasajero co = pa;
         int idcomprador = rs.getInt("compradorId");
-        if (!rs.wasNull() && idcomprador != pa.getIdpasajero()) {
+        if (rs.getString("co_nombres") != null && idcomprador != pa.getIdpasajero()) {
             co = new Pasajero();
             co.setIdpasajero(idcomprador);
             co.setNombres(rs.getString("co_nombres"));
@@ -62,14 +63,17 @@ public class PasajeDaoImpl implements IPasajeDao {
         t.setIdtarifa(rs.getInt("tarifaId"));
         t.setOrigen(rs.getString("origen"));
         t.setDestino(rs.getString("destino"));
-        t.setHoraSalida(LocalTime.parse(rs.getString("hora_salida")));
-        t.setDuracionMin(rs.getInt("duracion_min"));
+        LocalDateTime salida = LocalDateTime.parse(rs.getString("fecha_salida"), FMT);
+        LocalDateTime llegada = LocalDateTime.parse(rs.getString("fecha_llegada"), FMT);
+        t.setHoraSalida(salida.toLocalTime());
+        t.setDuracionMin((int) Duration.between(salida, llegada).toMinutes());
         t.setPrecio(rs.getDouble("precio"));
 
         Viaje vi = new Viaje();
         vi.setIdviaje(rs.getInt("viajeId"));
-        vi.setFechaSalida(LocalDateTime.parse(rs.getString("fecha_salida"), FMT));
-        vi.setFechaLlegada(LocalDateTime.parse(rs.getString("fecha_llegada"), FMT));
+        vi.setFechaSalida(salida);
+        vi.setFechaLlegada(llegada);
+        vi.setEstado(rs.getString("estado"));
         vi.setTarifa(t);
 
         Usuario u = new Usuario();
@@ -88,62 +92,41 @@ public class PasajeDaoImpl implements IPasajeDao {
         return p;
     }
 
-    // Genera los codigos: PAS-<anio>-<id con 5 digitos> (ejm: PAS-2026-00001) y BOL-<anio>-<id con 5 digitos>
-    // El id que se usara se calcula antes de insertar, asi codigo e id siempre coinciden
-    private int siguienteId(Connection cn, String tabla, String columnaId) throws SQLException {
-        String query = " SELECT MAX(COALESCE((SELECT seq FROM sqlite_sequence WHERE name='" + tabla + "'),0), " +
-                " COALESCE((SELECT MAX(" + columnaId + ") FROM " + tabla + "),0)) + 1 ";
-        try (PreparedStatement st = cn.prepareStatement(query);
-             ResultSet rs = st.executeQuery()) {
-            return rs.next() ? rs.getInt(1) : 1;
+    private int siguienteId(Connection cn) throws SQLException {
+        String sql = """
+                SELECT MAX(COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'pasaje'), 0),
+                           COALESCE((SELECT MAX(idpasaje) FROM pasaje), 0)) + 1
+                """;
+        try (var st = cn.createStatement(); var rs = st.executeQuery(sql)) {
+            return Math.toIntExact(rs.getLong(1));
         }
     }
 
     @Override
     public boolean insert(Pasaje p) {
-        boolean flag = false;
-        String query = " INSERT INTO pasaje(idpasaje,codigo,pasajeroId,viajeId,fecha_emision,costo,usuarioId,compradorId) " +
-                " VALUES(?,?,?,?,?,?,?,?) ";
-        try (Connection cn = ConexionDB.getConnection();
-             PreparedStatement st = cn.prepareStatement(query)) {
-            int id = siguienteId(cn, "pasaje", "idpasaje");
-            String codigo = String.format("PAS-%d-%05d", p.getFechaEmision().getYear(), id);
-            st.setInt(1,id);
-            st.setString(2,codigo);
-            st.setInt(3,p.getPasajero().getIdpasajero());
-            st.setInt(4,p.getViaje().getIdviaje());
-            st.setString(5,p.getFechaEmision().format(FMT));
-            st.setDouble(6,p.getCosto());
-            st.setInt(7,p.getUsuario().getIdusuario());
-            st.setInt(8,p.getComprador() == null ? p.getPasajero().getIdpasajero() : p.getComprador().getIdpasajero());
-            st.executeUpdate();
-            //devolvemos el codigo generado al objeto
-            p.setIdpasaje(id);
-            p.setCodigo(codigo);
-            flag=true;
-        } catch (SQLException e) {
-            System.out.println("Error al insertar pasaje:" + e.getMessage());
-        }
-        return flag;
+        return insertAll(List.of(p));
     }
 
     @Override
     public boolean update(Pasaje p) {
-        boolean flag = false;
-        // el codigo no se modifica
-        String query = " UPDATE pasaje SET pasajeroId=?, viajeId=?, costo=? WHERE idpasaje=? ";
-        try (Connection cn = ConexionDB.getConnection();
-             PreparedStatement st = cn.prepareStatement(query)) {
-            st.setInt(1,p.getPasajero().getIdpasajero());
-            st.setInt(2,p.getViaje().getIdviaje());
-            st.setDouble(3,p.getCosto());
-            st.setInt(4,p.getIdpasaje());
-            st.executeUpdate();
-            flag=true;
+        String sql = """
+                UPDATE pasaje SET pasajeroId = ?, viajeId = ?,
+                    costo = CASE WHEN viajeId = ? THEN costo
+                                 ELSE (SELECT precio_programado FROM viaje WHERE idviaje = ?) END
+                WHERE idpasaje = ?
+                """;
+        try (var cn = ConexionDB.getConnection(); var st = cn.prepareStatement(sql)) {
+            int viaje = p.getViaje().getIdviaje();
+            st.setInt(1, p.getPasajero().getIdpasajero());
+            st.setInt(2, viaje);
+            st.setInt(3, viaje);
+            st.setInt(4, viaje);
+            st.setInt(5, p.getIdpasaje());
+            return st.executeUpdate() == 1;
         } catch (SQLException e) {
-            System.out.println("Error al actualizar pasaje:" + e.getMessage());
+            System.err.println("No se pudo actualizar el pasaje: " + e.getMessage());
+            return false;
         }
-        return flag;
     }
 
     @Override
@@ -166,17 +149,15 @@ public class PasajeDaoImpl implements IPasajeDao {
 
     @Override
     public boolean delete(Pasaje p) {
-        boolean flag = false;
         String query = "DELETE FROM pasaje WHERE idpasaje=?";
         try (Connection cn = ConexionDB.getConnection();
              PreparedStatement st = cn.prepareStatement(query)) {
             st.setInt(1,p.getIdpasaje());
-            st.executeUpdate();
-            flag=true;
+            return st.executeUpdate() == 1;
         } catch (SQLException e) {
             System.out.println("Error al eliminar pasaje:" + e.getMessage());
         }
-        return flag;
+        return false;
     }
 
     @Override
@@ -200,10 +181,11 @@ public class PasajeDaoImpl implements IPasajeDao {
     @Override
     public List<Pasaje> searchByDni(String dni) {
         List<Pasaje> lista = new ArrayList<>();
-        String query = SELECT_BASE + " AND pa.dni LIKE ? ORDER BY p.idpasaje DESC ";
+        String query = SELECT_BASE + " AND (pa.dni LIKE ? OR co.dni LIKE ?) ORDER BY p.idpasaje DESC ";
         try (Connection cn = ConexionDB.getConnection();
              PreparedStatement st = cn.prepareStatement(query)) {
             st.setString(1,dni + "%");
+            st.setString(2,dni + "%");
             try (ResultSet rs = st.executeQuery()) {
                 while (rs.next()){
                     lista.add(mapear(rs));
@@ -238,60 +220,127 @@ public class PasajeDaoImpl implements IPasajeDao {
         return lleno;
     }
 
-    // ---------------------------------------------------------------
-    // Compra de varios pasajes (cantidad): todos se guardan o no se guarda ninguno
-    // ---------------------------------------------------------------
     @Override
     public boolean insertAll(List<Pasaje> lista) {
-        boolean flag = false;
-        String query = " INSERT INTO pasaje(idpasaje,codigo,pasajeroId,viajeId,fecha_emision,costo,usuarioId,compradorId) " +
-                " VALUES(?,?,?,?,?,?,?,?) ";
-        Connection cn = null;
-        try {
-            cn = ConexionDB.getConnection();
-            // transaccion: o se guardan todos los pasajes o no se guarda nada
+        if (lista.isEmpty() || lista.size() > Pasaje.MAXIMO_POR_COMPRA) {
+            return false;
+        }
+        Pasaje primero = lista.getFirst();
+        int viaje = primero.getViaje().getIdviaje();
+        int comprador = idComprador(primero);
+        int usuario = primero.getUsuario().getIdusuario();
+        LocalDateTime emision = primero.getFechaEmision();
+        if (lista.stream().anyMatch(p -> p.getIdpasaje() != 0 || p.getViaje().getIdviaje() != viaje
+                || idComprador(p) != comprador || p.getUsuario().getIdusuario() != usuario
+                || !emision.equals(p.getFechaEmision()))
+                || lista.stream().noneMatch(p -> p.getPasajero().getIdpasajero() == comprador)) {
+            return false;
+        }
+
+        String sql = """
+                INSERT INTO pasaje(idpasaje, codigo, pasajeroId, viajeId, fecha_emision, costo, usuarioId, compradorId)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """;
+        int inicio;
+        double precio;
+        var codigos = new ArrayList<String>();
+        try (Connection cn = ConexionDB.getWriteConnection()) {
             cn.setAutoCommit(false);
-            int id = siguienteId(cn, "pasaje", "idpasaje");
-            try (PreparedStatement st = cn.prepareStatement(query)) {
-                for (Pasaje p : lista) {
-                    String codigo = String.format("PAS-%d-%05d", p.getFechaEmision().getYear(), id);
-                    st.setInt(1,id);
-                    st.setString(2,codigo);
-                    st.setInt(3,p.getPasajero().getIdpasajero());
-                    st.setInt(4,p.getViaje().getIdviaje());
-                    st.setString(5,p.getFechaEmision().format(FMT));
-                    st.setDouble(6,p.getCosto());
-                    st.setInt(7,p.getUsuario().getIdusuario());
-                    st.setInt(8,p.getComprador() == null ? p.getPasajero().getIdpasajero() : p.getComprador().getIdpasajero());
-                    st.executeUpdate();
-                    // devolvemos el id y el codigo generado a cada pasaje
-                    p.setIdpasaje(id);
-                    p.setCodigo(codigo);
-                    id++;
+            try (PreparedStatement st = cn.prepareStatement(sql)) {
+                if (!esCompradorAdulto(cn, comprador)) {
+                    throw new SQLException("El comprador debe estar registrado y tener al menos 18 años");
                 }
-            }
-            cn.commit();
-            flag=true;
-        } catch (SQLException e) {
-            System.out.println("Error al insertar la compra de pasajes:" + e.getMessage());
-            try {
-                if (cn != null) {
+                precio = precioDelViaje(cn, primero.getViaje());
+                inicio = siguienteId(cn);
+                int id = inicio;
+                for (Pasaje p : lista) {
+                    String codigo = String.format(Locale.ROOT, "PAS-%d-%05d", emision.getYear(), id);
+                    st.setInt(1, id++);
+                    st.setString(2, codigo);
+                    st.setInt(3, p.getPasajero().getIdpasajero());
+                    st.setInt(4, viaje);
+                    st.setString(5, emision.format(FMT));
+                    st.setDouble(6, precio);
+                    st.setInt(7, usuario);
+                    st.setInt(8, comprador);
+                    st.executeUpdate();
+                    codigos.add(codigo);
+                }
+                cn.setAutoCommit(true);
+            } catch (SQLException | RuntimeException e) {
+                if (!cn.getAutoCommit()) {
                     cn.rollback();
                 }
-            } catch (SQLException ex) {
-                System.out.println("Error al deshacer la compra:" + ex.getMessage());
+                throw e;
             }
-        } finally {
-            try {
-                if (cn != null) {
-                    cn.setAutoCommit(true);
-                    cn.close();
-                }
-            } catch (SQLException e) {
-                System.out.println("Error al cerrar la conexion:" + e.getMessage());
+        } catch (SQLException e) {
+            System.err.println("No se pudo registrar la compra: " + e.getMessage());
+            return false;
+        }
+
+        for (int i = 0; i < lista.size(); i++) {
+            Pasaje p = lista.get(i);
+            p.setIdpasaje(inicio + i);
+            p.setCodigo(codigos.get(i));
+            p.setCosto(precio);
+            if (p.getComprador() == null) {
+                p.setComprador(p.getPasajero());
             }
         }
-        return flag;
+        return true;
+    }
+
+    private int idComprador(Pasaje p) {
+        return (p.getComprador() == null ? p.getPasajero() : p.getComprador()).getIdpasajero();
+    }
+
+    private boolean esCompradorAdulto(Connection cn, int id) throws SQLException {
+        try (var st = cn.prepareStatement("SELECT edad, fechaNacimiento FROM pasajero WHERE idpasajero = ?")) {
+            st.setInt(1, id);
+            try (var rs = st.executeQuery()) {
+                if (!rs.next()) {
+                    return false;
+                }
+                Pasajero comprador = new Pasajero();
+                comprador.setEdad(rs.getInt("edad"));
+                String fecha = rs.getString("fechaNacimiento");
+                if (fecha != null && !fecha.isBlank()) {
+                    comprador.setFechaNacimiento(LocalDate.parse(fecha));
+                }
+                return comprador.esMayorDeEdad();
+            }
+        }
+    }
+
+    private double precioDelViaje(Connection cn, Viaje seleccionado) throws SQLException {
+        String sql = """
+                SELECT origen_programado, destino_programado, fecha_salida, fecha_llegada, precio_programado
+                FROM viaje WHERE idviaje = ?
+                """;
+        try (var st = cn.prepareStatement(sql)) {
+            st.setInt(1, seleccionado.getIdviaje());
+            try (var rs = st.executeQuery()) {
+                if (!rs.next()) {
+                    throw new SQLException("El viaje ya no está disponible");
+                }
+                double precio = rs.getDouble("precio_programado");
+                if (!Double.isFinite(precio) || precio <= 0) {
+                    throw new SQLException("El viaje no tiene un precio válido");
+                }
+                Tarifa tarifa = seleccionado.getTarifa();
+                // Una referencia por ID sigue siendo válida. La interfaz envía el itinerario que vio el operador.
+                if (tarifa != null && tarifa.getOrigen() != null && tarifa.getDestino() != null
+                        && seleccionado.getFechaSalida() != null && seleccionado.getFechaLlegada() != null
+                        && (!tarifa.getOrigen().equals(rs.getString("origen_programado"))
+                            || !tarifa.getDestino().equals(rs.getString("destino_programado"))
+                            || !seleccionado.getFechaSalida().format(FMT).equals(rs.getString("fecha_salida"))
+                            || !seleccionado.getFechaLlegada().format(FMT).equals(rs.getString("fecha_llegada"))
+                            || Double.compare(tarifa.getPrecio(), precio) != 0)) {
+                    throw new SQLException("El itinerario o el precio cambió desde que se seleccionó el viaje");
+                }
+                return precio;
+            }
+        }
     }
 
     @Override
@@ -315,7 +364,8 @@ public class PasajeDaoImpl implements IPasajeDao {
         // capacidad del vehiculo del viaje menos los pasajes ya vendidos
         String query = " SELECT ve.capacidad - (SELECT COUNT(*) FROM pasaje WHERE viajeId = ?) AS libres " +
                 " FROM viaje vi, vehiculo ve " +
-                " WHERE vi.vehiculoId = ve.idvehiculo AND vi.idviaje = ? ";
+                " WHERE vi.vehiculoId = ve.idvehiculo AND vi.idviaje = ? " +
+                " AND vi.estado = 'E' AND vi.fecha_salida > strftime('%Y-%m-%d %H:%M', 'now', 'localtime') ";
         try (Connection cn = ConexionDB.getConnection();
              PreparedStatement st = cn.prepareStatement(query)) {
             st.setInt(1,idviaje);
@@ -328,7 +378,7 @@ public class PasajeDaoImpl implements IPasajeDao {
         } catch (SQLException e) {
             System.out.println("Error al calcular los asientos libres:" + e.getMessage());
         }
-        return libres;
+        return Math.max(libres, 0);
     }
 
     // ---------------------------------------------------------------
@@ -344,11 +394,12 @@ public class PasajeDaoImpl implements IPasajeDao {
     @Override
     public boolean validateAsiento(Pasaje p) {
         boolean tiene = false;
-        String query = " SELECT count(*) FROM pasaje WHERE pasajeroId = ? AND viajeId = ? ";
+        String query = " SELECT count(*) FROM pasaje WHERE pasajeroId = ? AND viajeId = ? AND idpasaje <> ? ";
         try (Connection cn = ConexionDB.getConnection();
              PreparedStatement st = cn.prepareStatement(query)) {
             st.setInt(1,p.getPasajero().getIdpasajero());
             st.setInt(2,p.getViaje().getIdviaje());
+            st.setInt(3,p.getIdpasaje());
             try (ResultSet rs = st.executeQuery()) {
                 if (rs.next()){
                     tiene = rs.getInt(1) > 0;
@@ -363,20 +414,21 @@ public class PasajeDaoImpl implements IPasajeDao {
     @Override
     public Viaje searchCruce(Pasaje p) {
         Viaje cruce = null;
-        String query = " SELECT vi.idviaje, vi.fecha_salida, vi.fecha_llegada, t.origen, t.destino " +
-                " FROM pasaje pj, viaje vi, tarifa t " +
+        String query = " SELECT vi.idviaje, vi.fecha_salida, vi.fecha_llegada, " +
+                " vi.origen_programado AS origen, vi.destino_programado AS destino " +
+                " FROM pasaje pj, viaje vi " +
                 " WHERE pj.pasajeroId = ? " +
                 " AND pj.viajeId = vi.idviaje " +
-                " AND vi.tarifaId = t.idtarifa " +
-                " AND vi.idviaje <> ? " +
+                " AND vi.idviaje <> ? AND pj.idpasaje <> ? " +
                 " AND ( ? < vi.fecha_llegada AND ? > vi.fecha_salida ) " +
                 " ORDER BY vi.fecha_salida LIMIT 1 ";
         try (Connection cn = ConexionDB.getConnection();
              PreparedStatement st = cn.prepareStatement(query)) {
             st.setInt(1,p.getPasajero().getIdpasajero());
             st.setInt(2,p.getViaje().getIdviaje());
-            st.setString(3,p.getViaje().getFechaSalida().format(FMT));
-            st.setString(4,p.getViaje().getFechaLlegada().format(FMT));
+            st.setInt(3,p.getIdpasaje());
+            st.setString(4,p.getViaje().getFechaSalida().format(FMT));
+            st.setString(5,p.getViaje().getFechaLlegada().format(FMT));
             try (ResultSet rs = st.executeQuery()) {
                 if (rs.next()){
                     Tarifa t = new Tarifa();

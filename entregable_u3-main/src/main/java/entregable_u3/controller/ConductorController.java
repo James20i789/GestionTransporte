@@ -90,6 +90,11 @@ public class ConductorController {
         Conductor seleccionado = tableConductor.getSelectionModel().getSelectedItem();
         if (seleccionado != null) {
             Conductor completo = conductorDao.searchById(seleccionado.getIdconductor());
+            if (completo == null) {
+                cargarDatos();
+                new Alert(Alert.AlertType.WARNING, "El registro ya no está disponible.").showAndWait();
+                return;
+            }
             showForm(completo);
         } else {
             Alert alert = alertsUtils.mostrarAlerts("Seleccion requerida",

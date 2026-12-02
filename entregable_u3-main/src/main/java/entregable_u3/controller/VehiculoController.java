@@ -78,6 +78,11 @@ public class VehiculoController {
         Vehiculo seleccionado = tableVehiculo.getSelectionModel().getSelectedItem();
         if (seleccionado != null) {
             Vehiculo completo = vehiculoDao.searchById(seleccionado.getIdvehiculo());
+            if (completo == null) {
+                cargarDatos();
+                new Alert(Alert.AlertType.WARNING, "El registro ya no está disponible.").showAndWait();
+                return;
+            }
             showForm(completo);
         } else {
             Alert alert = alertsUtils.mostrarAlerts("Seleccion requerida",
@@ -139,7 +144,7 @@ public class VehiculoController {
                         Alert alert = alertsUtils.mostrarAlerts("Update", "Registro actualizado!!!", "WARNING");
                         alert.showAndWait();
                     } else {
-                        Alert alert = alertsUtils.mostrarAlerts("Error", "Error al actualizar!!!", "ERROR");
+                        Alert alert = alertsUtils.mostrarAlerts("Error", "Revise la capacidad del vehículo y los pasajes de sus viajes activos.", "ERROR");
                         alert.show();
                     }
                 }

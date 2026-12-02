@@ -35,7 +35,7 @@
             </rowConstraints>
             <children>
                 <Label text="DNI comprador"/>
-                <TextField fx:id="txtDniComprador" onKeyReleased="#buscarComprador" promptText="8 digitos" GridPane.columnIndex="1"/>
+                <TextField fx:id="txtDniComprador" promptText="8 digitos" GridPane.columnIndex="1"/>
                 <Label fx:id="lblNombreComprador" text="Comprador no encontrado" textFill="#8493A3" GridPane.columnIndex="2"/>
                 <Label text="Viaje" GridPane.rowIndex="1"/>
                 <ComboBox fx:id="cbViaje" maxWidth="Infinity" promptText="Seleccione el viaje" GridPane.columnIndex="1" GridPane.rowIndex="1"/>

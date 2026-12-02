@@ -28,7 +28,7 @@
         <HBox alignment="CENTER_LEFT" spacing="10.0">
             <children>
                 <Label text="Buscar por DNI" textFill="#4A5A6A"/>
-                <TextField fx:id="txtBuscarDni" onKeyReleased="#buscarPorDni" promptText="Ingrese el DNI del pasajero" prefWidth="220.0"/>
+                <TextField fx:id="txtBuscarDni" promptText="DNI de pasajero o comprador" prefWidth="220.0"/>
             </children>
         </HBox>
 

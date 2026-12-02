@@ -1,0 +1,128 @@
+name: Pruebas y distribución
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  compilar:
+    name: Verificar y empaquetar (${{ matrix.plataforma }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            plataforma: linux-x64
+          - runner: windows-2025
+            plataforma: windows-x64
+    defaults:
+      run:
+        shell: bash
+        working-directory: entregable_u3-main
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: entregable_u3-main/pom.xml
+      - name: Verificar Linux con JavaFX
+        if: runner.os == 'Linux'
+        run: xvfb-run -a ./mvnw -B -ntp -Dtransporte.pruebas.gui=true clean verify
+      - name: Verificar Windows
+        if: runner.os == 'Windows'
+        run: ./mvnw -B -ntp clean verify
+      - name: Crear imagen de escritorio
+        run: |
+          version=$(sed -n 's/^version=//p' target/maven-archiver/pom.properties | tr -d '\r')
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "La etiqueta debe coincidir con v$version"
+            exit 1
+          fi
+          jpackage --type app-image --name GestionTransporte --app-version "$version" \
+            --module-path target/aplicacion --module entregable_u3/entregable_u3.MainLauncher \
+            --dest target/distribucion
+      - name: Verificar ejecutable Linux
+        if: runner.os == 'Linux'
+        run: |
+          export TRANSPORTE_DB="$RUNNER_TEMP/transporte-smoke.db"
+          target/distribucion/GestionTransporte/bin/GestionTransporte --verificar-instalacion
+          test -s "$TRANSPORTE_DB"
+      - name: Verificar ejecutable Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:TRANSPORTE_DB = Join-Path $env:RUNNER_TEMP 'transporte-smoke.db'
+          $exe = 'target/distribucion/GestionTransporte/GestionTransporte.exe'
+          $app = Start-Process -FilePath $exe -ArgumentList '--verificar-instalacion' -Wait -PassThru
+          if ($app.ExitCode -ne 0 -or !(Test-Path $env:TRANSPORTE_DB)) {
+            throw 'El ejecutable no pudo inicializar la base de datos'
+          }
+      - name: Comprimir distribución y calcular SHA-256
+        env:
+          PLATAFORMA: ${{ matrix.plataforma }}
+        run: |
+          mkdir -p target/entrega
+          nombre="GestionTransporte-$PLATAFORMA.zip"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            tar.exe -a -cf "target/entrega/$nombre" -C target/distribucion GestionTransporte
+          else
+            (cd target/distribucion && zip -q -r "../entrega/$nombre" GestionTransporte)
+          fi
+          cd target/entrega
+          sha256sum "$nombre" > "$nombre.sha256"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: GestionTransporte-${{ matrix.plataforma }}
+          path: entregable_u3-main/target/entrega/*
+          if-no-files-found: error
+
+  publicar:
+    name: Publicar GitHub Release
+    if: github.ref_type == 'tag'
+    needs: compilar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Comprobar el origen de la etiqueta
+        run: git merge-base --is-ancestor HEAD origin/main
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          path: entrega
+          merge-multiple: true
+      - name: Publicar archivos verificados
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd entrega
+          sha256sum -c GestionTransporte-{linux,windows}-x64.zip.sha256
+          if gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft > "$RUNNER_TEMP/release-draft"; then
+            if [[ $(cat "$RUNNER_TEMP/release-draft") == false ]]; then
+              gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/release-assets"
+              for archivo in GestionTransporte-*.zip*; do
+                grep -qxF "$archivo" "$RUNNER_TEMP/release-assets"
+              done
+              exit 0
+            fi
+            gh release upload "$GITHUB_REF_NAME" GestionTransporte-*.zip* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" GestionTransporte-*.zip* --verify-tag --draft \
+              --title "GestionTransporte $GITHUB_REF_NAME" --generate-notes
+          fi
+          gh release edit "$GITHUB_REF_NAME" --draft=false
