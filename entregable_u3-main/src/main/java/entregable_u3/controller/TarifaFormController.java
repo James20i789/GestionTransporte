@@ -9,6 +9,7 @@ import entregable_u3.modelo.Tarifa;
 import entregable_u3.utils.UtilAlerts;
 
 import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
 
 public class TarifaFormController {
     public static UtilAlerts utilAlerts = new UtilAlerts();
@@ -40,8 +41,12 @@ public class TarifaFormController {
             return false;
         }
         try {
-            LocalTime.parse(txtHora.getText().trim());
-        } catch (Exception e) {
+            String hora = txtHora.getText().strip();
+            if (!hora.matches("[0-9]{2}:[0-9]{2}")) {
+                throw new DateTimeParseException("Formato HH:mm", hora, 0);
+            }
+            LocalTime.parse(hora);
+        } catch (DateTimeParseException e) {
             Alert alert = utilAlerts.mostrarAlerts("ERROR",
                     "La hora debe tener el formato HH:mm, ejm: 06:30","WARNING");
             alert.show();
@@ -58,12 +63,14 @@ public class TarifaFormController {
             return false;
         }
         try {
-            if (Double.parseDouble(txtPrecio.getText().trim().replace(',','.')) <= 0){
+            String importe = txtPrecio.getText().strip().replace(',', '.');
+            double precio = Double.parseDouble(importe);
+            if (!importe.matches("[0-9]+([.][0-9]{1,2})?") || !Double.isFinite(precio) || precio <= 0) {
                 throw new NumberFormatException();
             }
         } catch (NumberFormatException e) {
             Alert alert = utilAlerts.mostrarAlerts("ERROR",
-                    "El precio debe ser un numero mayor a 0","WARNING");
+                    "Ingrese un precio mayor a cero con hasta dos decimales.","WARNING");
             alert.show();
             return false;
         }

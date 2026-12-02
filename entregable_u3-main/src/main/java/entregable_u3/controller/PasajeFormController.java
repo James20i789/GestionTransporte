@@ -52,10 +52,11 @@ public class PasajeFormController {
     public void initialize(){
         // solo se muestran los viajes que estan En espera (los que ya salieron no venden pasajes)
         for (Viaje v : new ViajeDaoImpl().listAll()){
-            if ("E".equals(v.getEstado())){
+            if (v.admiteVenta()){
                 cbViaje.getItems().add(v);
             }
         }
+        txtDniComprador.textProperty().addListener((ov, anterior, actual) -> buscarComprador());
         spCantidad.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 10, 1));
         // al elegir el viaje se muestra su horario, su precio y los asientos libres
         cbViaje.valueProperty().addListener((ov,oldValue,newValue)->{
@@ -64,6 +65,9 @@ public class PasajeFormController {
                         + " - llega " + newValue.getFechaLlegada().format(FMT)
                         + " - S/ " + String.format("%.2f", newValue.getTarifa().getPrecio()));
                 lblDisponibles.setText("Asientos libres: " + pasajeDao.availableSeats(newValue.getIdviaje()));
+            } else {
+                lblDisponibles.setText("—");
+                lblDetalleViaje.setText("—");
             }
             actualizarTotal();
         });
@@ -77,9 +81,9 @@ public class PasajeFormController {
     // busca al comprador por dni: debe existir y ser mayor de 18 años
     @FXML
     private void buscarComprador(){
-        String dni = txtDniComprador.getText();
+        String dni = txtDniComprador.getText().strip();
         compradorEncontrado = null;
-        if (dni.length()==8){
+        if (dni.matches("[0-9]{8}")) {
             Pasajero encontrado = pasajeroDao.searchByDni(dni);
             if (encontrado == null){
                 lblNombreComprador.setText("No encontrado");
@@ -169,6 +173,10 @@ public class PasajeFormController {
             return;
         }
         Viaje v = cbViaje.getValue();
+        if (!v.admiteVenta()) {
+            advertir("Venta cerrada", "La hora de salida programada ya pasó.");
+            return;
+        }
         int cantidad = spCantidad.getValue();
 
         // no se pueden comprar mas pasajes que los asientos libres del viaje

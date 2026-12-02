@@ -15,24 +15,21 @@ public class VehiculoDaoImpl implements IVehiculoDao {
 
     @Override
     public boolean insert(Vehiculo v) {
-        boolean flag = false;
         String query = "INSERT INTO vehiculo(descripcion,marca,capacidad) VALUES(?,?,?);";
         try (Connection cn = ConexionDB.getConnection();
              PreparedStatement st = cn.prepareStatement(query)) {
             st.setString(1, v.getDescripcion());
             st.setString(2, v.getMarca());
             st.setInt(3, v.getCapacidad());
-            st.executeUpdate();
-            flag = true;
+            return st.executeUpdate() == 1;
         } catch (SQLException e) {
             System.out.println("Error al insertar vehiculo:" + e.getMessage());
         }
-        return flag;
+        return false;
     }
 
     @Override
     public boolean update(Vehiculo v) {
-        boolean flag = false;
         String query = "UPDATE vehiculo SET descripcion=?,marca=?,capacidad=? WHERE idvehiculo=?;";
         try (Connection cn = ConexionDB.getConnection();
              PreparedStatement st = cn.prepareStatement(query)) {
@@ -40,28 +37,25 @@ public class VehiculoDaoImpl implements IVehiculoDao {
             st.setString(2, v.getMarca());
             st.setInt(3, v.getCapacidad());
             st.setInt(4, v.getIdvehiculo());
-            st.executeUpdate();
-            flag = true;
+            return st.executeUpdate() == 1;
         } catch (SQLException e) {
             System.out.println("Error al actualizar vehiculo:" + e.getMessage());
         }
-        return flag;
+        return false;
     }
 
     @Override
     public boolean delete(Vehiculo v) {
-        boolean flag = false;
         String query = "DELETE FROM vehiculo WHERE idvehiculo=?;";
         try (Connection cn = ConexionDB.getConnection();
              PreparedStatement st = cn.prepareStatement(query)) {
             st.setInt(1, v.getIdvehiculo());
-            st.executeUpdate();
-            flag = true;
+            return st.executeUpdate() == 1;
         } catch (SQLException e) {
             // falla, por ejemplo, si el vehiculo ya tiene viajes registrados
             System.out.println("Error al eliminar vehiculo:" + e.getMessage());
         }
-        return flag;
+        return false;
     }
 
     @Override

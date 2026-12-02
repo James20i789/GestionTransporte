@@ -54,10 +54,16 @@ public class ConductorFormController {
             alert.show();
             return false;
         }
+        if (!txtDni.getText().strip().matches("[0-9]{8}")) {
+            new Alert(Alert.AlertType.WARNING, "El DNI debe tener ocho dígitos.").showAndWait();
+            return false;
+        }
         try {
-            Integer.parseInt(txtEdad.getText().trim());
+            if (Integer.parseInt(txtEdad.getText().strip()) < 18) {
+                throw new NumberFormatException();
+            }
         } catch (NumberFormatException e) {
-            Alert alert = alertsUtils.mostrarAlerts("ERROR", "La edad debe ser un numero entero", "WARNING");
+            Alert alert = alertsUtils.mostrarAlerts("ERROR", "Ingrese una edad de 18 años o más.", "WARNING");
             alert.show();
             return false;
         }

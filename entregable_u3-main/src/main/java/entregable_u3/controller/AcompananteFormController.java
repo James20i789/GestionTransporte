@@ -55,7 +55,7 @@ public class AcompananteFormController {
             lblNombre[i] = new Label("Pasajero no encontrado");
             lblNombre[i].setStyle("-fx-text-fill: #8493A3;");
             // al escribir el dni se busca el pasajero
-            txtDni[i].setOnKeyReleased(e -> buscar(pos));
+            txtDni[i].textProperty().addListener((obs, anterior, actual) -> buscar(pos));
             HBox fila = new HBox(10.0, lblNumero, txtDni[i], lblNombre[i]);
             fila.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
             vbFilas.getChildren().add(fila);
@@ -63,8 +63,8 @@ public class AcompananteFormController {
     }
 
     private void buscar(int pos) {
-        String dni = txtDni[pos].getText();
-        if (dni.length() == 8) {
+        String dni = txtDni[pos].getText().strip();
+        if (dni.matches("[0-9]{8}")) {
             encontrados[pos] = pasajeroDao.searchByDni(dni);
             if (encontrados[pos] != null) {
                 lblNombre[pos].setText(encontrados[pos].getNombres() + " " + encontrados[pos].getApellidos());

@@ -62,20 +62,28 @@ public class ViajeFormController {
         if (cbTarifa.getValue() == null || dpFecha.getValue() == null){
             return null;
         }
-        return LocalDateTime.of(dpFecha.getValue(), cbTarifa.getValue().getHoraSalida());
+        return conservaHorario() ? viaje.getFechaSalida()
+                : LocalDateTime.of(dpFecha.getValue(), cbTarifa.getValue().getHoraSalida());
     }
     private LocalDateTime llegada(){
         LocalDateTime salida = salida();
         if (salida == null){
             return null;
         }
-        return salida.plusMinutes(cbTarifa.getValue().getDuracionMin());
+        return conservaHorario() ? viaje.getFechaLlegada()
+                : salida.plusMinutes(cbTarifa.getValue().getDuracionMin());
     }
+    private boolean conservaHorario() {
+        return viaje != null && cbTarifa.getValue() != null
+                && viaje.getTarifa().getIdtarifa() == cbTarifa.getValue().getIdtarifa()
+                && viaje.getFechaSalida().toLocalDate().equals(dpFecha.getValue());
+    }
+
     private void calcularHorario(){
         if (salida() != null){
             lblSalida.setText(salida().format(FMT));
             lblLlegada.setText(llegada().format(FMT));
-            lblPrecio.setText(String.format("S/ %.2f", cbTarifa.getValue().getPrecio()));
+            lblPrecio.setText(String.format("S/ %.2f", (conservaHorario() ? viaje.getTarifa() : cbTarifa.getValue()).getPrecio()));
         }else{
             lblSalida.setText("-");
             lblLlegada.setText("-");
@@ -98,7 +106,7 @@ public class ViajeFormController {
             return false;
         }
         // un viaje nuevo no puede salir en una fecha y hora que ya paso
-        if (viaje == null && salida().isBefore(LocalDateTime.now())){
+        if (!conservaHorario() && !salida().isAfter(LocalDateTime.now())){
             Alert alert = utilAlerts.mostrarAlerts("ERROR",
                     "La fecha y hora de salida ya paso","WARNING");
             alert.show();

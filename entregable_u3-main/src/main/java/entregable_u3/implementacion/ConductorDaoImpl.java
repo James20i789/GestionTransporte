@@ -15,7 +15,6 @@ public class ConductorDaoImpl implements IConductorDao {
 
     @Override
     public boolean insert(Conductor c) {
-        boolean flag = false;
         String query = "INSERT INTO conductor(nombres,apellidos,dni,edad,telefono,categoriaLicencia) " +
                 "VALUES(?,?,?,?,?,?);";
         try (Connection cn = ConexionDB.getConnection();
@@ -27,17 +26,15 @@ public class ConductorDaoImpl implements IConductorDao {
             st.setInt(4, c.getEdad());
             st.setString(5, c.getTelefono());
             st.setString(6, c.getCategoriaLicencia());
-            st.executeUpdate();
-            flag = true;
+            return st.executeUpdate() == 1;
         } catch (SQLException e) {
             System.out.println("Error al insertar conductor" + e.getMessage());
         }
-        return flag;
+        return false;
     }
 
     @Override
     public boolean update(Conductor c) {
-        boolean flag = false;
         String query = " UPDATE conductor SET nombres=?,apellidos=?,dni=?,edad=?,telefono=?,categoriaLicencia=? " +
                 " WHERE idconductor=? ";
         try (Connection cn = ConexionDB.getConnection();
@@ -50,29 +47,26 @@ public class ConductorDaoImpl implements IConductorDao {
             st.setString(5, c.getTelefono());
             st.setString(6, c.getCategoriaLicencia());
             st.setInt(7, c.getIdconductor());
-            st.executeUpdate();
-            flag = true;
+            return st.executeUpdate() == 1;
         } catch (SQLException e) {
             System.out.println("Error al actualizar conductor" + e.getMessage());
         }
-        return flag;
+        return false;
     }
 
     @Override
     public boolean delete(Conductor c) {
-        boolean flag = false;
         String query = "DELETE FROM conductor WHERE idconductor=?;";
         try (Connection cn = ConexionDB.getConnection();
              PreparedStatement st = cn.prepareStatement(query);
         ) {
             st.setInt(1, c.getIdconductor());
-            st.executeUpdate();
-            flag = true;
+            return st.executeUpdate() == 1;
         } catch (SQLException e) {
             // falla, por ejemplo, si el conductor ya tiene viajes registrados
             System.out.println("Error al eliminar conductor" + e.getMessage());
         }
-        return flag;
+        return false;
     }
 
     @Override

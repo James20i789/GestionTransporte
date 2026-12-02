@@ -1,6 +1,7 @@
 package entregable_u3.controller;
 
 import entregable_u3.HelloApplication;
+import javafx.beans.property.ReadOnlyIntegerWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
@@ -69,7 +70,7 @@ public class PasajeroController {
         ColDni.setCellValueFactory(
                 cellData -> cellData.getValue().dniProperty());
         ColEdad.setCellValueFactory(
-                cellData -> cellData.getValue().edadProperty().asObject());
+                cellData -> new ReadOnlyIntegerWrapper(cellData.getValue().calcularEdad()).asObject());
         ColTelefono.setCellValueFactory(
                 cellData -> cellData.getValue().telefonoProperty());
         ColDireccion.setCellValueFactory(
@@ -95,6 +96,11 @@ public class PasajeroController {
         Pasajero seleccionado = tablePasajero.getSelectionModel().getSelectedItem();
         if (seleccionado != null) {
             Pasajero completo = pasajeroDao.searchById(seleccionado.getIdpasajero());
+            if (completo == null) {
+                cargarDatos();
+                new Alert(Alert.AlertType.WARNING, "El registro ya no está disponible.").showAndWait();
+                return;
+            }
             showForm(completo);
         } else {
             Alert alert = alertsUtils.mostrarAlerts("Seleccion requerida",

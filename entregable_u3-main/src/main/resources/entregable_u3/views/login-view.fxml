@@ -11,7 +11,7 @@
 <AnchorPane xmlns="http://javafx.com/javafx"
             xmlns:fx="http://javafx.com/fxml"
             fx:controller="entregable_u3.controller.LoginController"
-            prefHeight="400.0" prefWidth="600.0" stylesheets="@style.css">
+            prefHeight="435.0" prefWidth="600.0" stylesheets="@style.css">
 <children>
     <HBox AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0"
           AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
@@ -31,7 +31,7 @@
          <VBox prefWidth="350.0" spacing="20.0" styleClass="right-pane" HBox.hgrow="ALWAYS">
          <padding><Insets bottom="40.0" left="40.0" right="40.0" top="40.0"/> </padding>
              <children>
-                 <Label text="Iniciar Sesion" textFill="#0B2545">
+                 <Label fx:id="lblTitulo" text="Iniciar sesión" textFill="#0B2545">
                      <font><Font name="Georgia Bold" size="24.0"/></font>
                  </Label>
                  <!--input of the user-->
@@ -44,11 +44,15 @@
                  <!--input of the password-->
                  <VBox spacing="5.0">
                      <children>
-                         <Label text="Password" textFill="#4A5A6A"/>
+                         <Label text="Contraseña" textFill="#4A5A6A"/>
                          <PasswordField fx:id="txtPassword" promptText="********"/>
                      </children>
                  </VBox>
-                 <Button maxWidth="Infinity" mnemonicParsing="false"
+                 <VBox fx:id="confirmacion" spacing="5.0">
+                     <Label text="Confirmar contraseña" textFill="#4A5A6A"/>
+                     <PasswordField fx:id="txtConfirmacion"/>
+                 </VBox>
+                 <Button fx:id="btnIngresar" defaultButton="true" maxWidth="Infinity" mnemonicParsing="false"
                          styleClass="button-login" text="INGRESAR" onAction="#handleLogin">
                      <VBox.margin>
                          <Insets top="10.0"/>

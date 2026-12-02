@@ -96,6 +96,10 @@ public class Viaje {
         return fechaLlegadaReal;
     }
 
+    public boolean admiteVenta() {
+        return "E".equals(getEstado()) && getFechaSalida().isAfter(LocalDateTime.now());
+    }
+
     public final String getEstado() {
         return estado.get();
     }

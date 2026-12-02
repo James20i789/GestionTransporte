@@ -36,6 +36,9 @@
                 <TableColumn fx:id="ColLlegada" prefWidth="130" text="Llegada (fecha y hora)"/>
                 <TableColumn fx:id="ColConductor" prefWidth="140" text="Conductor"/>
                 <TableColumn fx:id="ColVehiculo" prefWidth="160" text="Vehiculo"/>
+                <TableColumn fx:id="ColEstado" prefWidth="90" text="Estado"/>
+                <TableColumn fx:id="ColSalidaReal" prefWidth="125" text="Salida real"/>
+                <TableColumn fx:id="ColLlegadaReal" prefWidth="125" text="Llegada real"/>
                 <TableColumn fx:id="ColPrecio" prefWidth="80" text="Precio (S/)"/>
             </columns>
             <columnResizePolicy>
@@ -45,8 +48,10 @@
         <!--Acciones de la tabla -->
         <HBox alignment="CENTER_RIGHT" spacing="10.0">
             <children>
-                <Button mnemonicParsing="false" onAction="#handleEdit" styleClass="button-action-edit" text="EDITAR"/>
-                <Button mnemonicParsing="false" onAction="#handleDelete" styleClass="button-action-delete" text="ELIMINAR"/>
+                <Button fx:id="btnSalida" onAction="#handleSalida" text="REGISTRAR SALIDA"/>
+                <Button fx:id="btnLlegada" onAction="#handleLlegada" text="REGISTRAR LLEGADA"/>
+                <Button fx:id="btnEditar" mnemonicParsing="false" onAction="#handleEdit" styleClass="button-action-edit" text="EDITAR"/>
+                <Button fx:id="btnEliminar" mnemonicParsing="false" onAction="#handleDelete" styleClass="button-action-delete" text="ELIMINAR"/>
             </children>
         </HBox>
     </children>
