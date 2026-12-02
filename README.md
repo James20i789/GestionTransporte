@@ -82,8 +82,9 @@ La carpeta `target/distribucion/GestionTransporte` contiene el producto final. E
 
 ## Autor 
 
-© 2026 **James Rios** · [@James20i789 en GitHub](https://github.com/James20i789)  · Desarrollo del Proyecto Base del curso de LENGUAJE DE PROGRAMACIÓN II
+© 2026 **James Rios** · [@James20i789 en GitHub](https://github.com/James20i789) 
 
+· Desarrollo - Sistemas de Gestión de Transporte CORREGIDO ·
 
 <a href="https://github.com/James20i789"><img src="https://avatars.githubusercontent.com/u/197356014?v=4" width="64" height="64" alt="Avatar de James Rios"></a>
 
