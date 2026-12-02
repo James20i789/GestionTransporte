@@ -80,6 +80,13 @@ jpackage --type app-image --name GestionTransporte --app-version 1.1.0 --module-
 
 La carpeta `target/distribucion/GestionTransporte` contiene el producto final. El flujo [Pruebas y distribución](.github/workflows/distribucion.yml) construye y comprueba los ejecutables en Windows y Linux. Para publicar una nueva versión, se crea sobre `main` una etiqueta `v` seguida de la versión de `pom.xml`. Tras completar las dos compilaciones, GitHub Actions publica los ZIP y sus sumas SHA-256 en Releases.
 
-## Autor
+## Autor 
 
-© 2026 **James Rios** · Programador en desarrollo. [@James20i789 en GitHub](https://github.com/James20i789) · [Instagram](https://www.instagram.com/jamechouu.rs__/) · [Facebook](https://web.facebook.com/james.alfredo.3979489/)
+© 2026 **James Rios** · [@James20i789 en GitHub](https://github.com/James20i789)  · Desarrollo del Proyecto Base del curso de LENGUAJE DE PROGRAMACIÓN II
+
+
+<a href="https://github.com/James20i789"><img src="https://avatars.githubusercontent.com/u/197356014?v=4" width="64" height="64" alt="Avatar de James Rios"></a>
+
+- **Usuario y perfil de GitHub** · [@James20i789](https://github.com/James20i789)
+- **Biografía pública** · Programador en desarrollo
+- **Redes enlazadas en el perfil** · [Instagram](https://www.instagram.com/jamechouu.rs__/) y [Facebook](https://web.facebook.com/james.alfredo.3979489/)
