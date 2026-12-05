@@ -80,14 +80,20 @@ jpackage --type app-image --name GestionTransporte --app-version 1.1.1 --module-
 
 La carpeta `target/distribucion/GestionTransporte` contiene el producto final. El flujo [Pruebas y distribución](.github/workflows/distribucion.yml) construye los ZIP y comprueba los ejecutables después de extraerlos en Windows y Linux. Para publicar una nueva versión, se crea sobre `main` una etiqueta `v` seguida de la versión de `pom.xml`. Tras completar las dos compilaciones, GitHub Actions publica los ZIP y sus sumas SHA-256 en Releases.
 
-## Autor 
+## AUTOR DEL REPOSITORIO
 
-© 2026 **James Rios** · [@James20i789 en GitHub](https://github.com/James20i789) 
+<table>
+  <tr>
+    <td align="center" valign="middle" width="120">
+      <a href="https://github.com/James20i789"><img src="https://avatars.githubusercontent.com/u/197356014?v=4" width="92" height="92" alt="Avatar de James Rios"></a>
+    </td>
+    <td valign="middle">
+      <strong><code> JamesRios</code></strong><br>
+     Programador en formación <strong> | Desarrollo - Sistemas de Gestión de Transporte CORREGIDO </strong>.
+      <br><br>
+      <a href="https://github.com/James20i789">@James20i789</a> · <a href="https://www.instagram.com/jamechouu.rs__/">Instagram</a> · <a href="https://web.facebook.com/james.alfredo.3979489/">Facebook</a>
+    </td>
+  </tr>
+</table>
 
-· Desarrollo - Sistemas de Gestión de Transporte CORREGIDO ·
-
-<a href="https://github.com/James20i789"><img src="https://avatars.githubusercontent.com/u/197356014?v=4" width="64" height="64" alt="Avatar de James Rios"></a>
-
-- **Usuario y perfil de GitHub** · [@James20i789](https://github.com/James20i789)
-- **Biografía pública** · Programador en desarrollo
-- **Redes enlazadas en el perfil** · [Instagram](https://www.instagram.com/jamechouu.rs__/) y [Facebook](https://web.facebook.com/james.alfredo.3979489/)
+<sub>© 2026 James Rios</sub>
